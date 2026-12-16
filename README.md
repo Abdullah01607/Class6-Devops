@@ -2,6 +2,36 @@
 
 A Flask portfolio app (Flask + Gunicorn + Bootstrap 5) packaged with a **multistage Dockerfile**, with contact form messages stored in **MySQL**.
 
+## Screenshots
+
+The app running with `docker compose up` (Flask container on port 5000, MySQL container on the private network).
+
+### Home page — http://localhost:5000
+
+![Home page](docs/screenshots/home.png)
+
+### Projects page — http://localhost:5000/projects
+
+![Projects page](docs/screenshots/projects.png)
+
+### Contact page — http://localhost:5000/contact
+
+Messages sent from this form are saved in the MySQL `messages` table.
+
+![Contact page](docs/screenshots/contact.png)
+
+### Database health — http://localhost:5000/db-health
+
+The Flask container reaches the MySQL container over `flask-portfolio-network`.
+
+![Database health check](docs/screenshots/db-health.png)
+
+### Saved messages — http://localhost:5000/messages
+
+A contact form submission read back from MySQL.
+
+![Messages stored in MySQL](docs/screenshots/messages.png)
+
 ## Multistage Dockerfile
 
 The [Dockerfile](Dockerfile) has two stages:
