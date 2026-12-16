@@ -19,8 +19,7 @@ Build tools and pip caches stay in the builder stage, so the final image holds o
 .
 ├── Dockerfile               # Multistage build (builder + runtime)
 ├── .dockerignore            # Files kept out of the build context
-├── docker-compose.yml       # db (MySQL) + web (Gunicorn) + nginx services
-├── deploy/nginx-docker.conf # Nginx reverse proxy to the web container
+├── docker-compose.yml       # db (MySQL) + web (Flask) with a network and a volume
 ├── deploy/mysql/init.sql    # Creates the messages table on first start
 ├── .env.example             # Template for SECRET_KEY and MySQL settings
 ├── app.py                   # Flask routes: /, /projects, /contact, /health, /db-health, /messages
@@ -51,12 +50,22 @@ Stop and remove the container:
 docker rm -f flask-portfolio
 ```
 
-## Run with Docker Compose (MySQL + Flask + Nginx)
+## Run with Docker Compose (Flask + MySQL)
+
+[docker-compose.yml](docker-compose.yml) runs two containers on one private network, with MySQL data kept in a named volume:
 
 ```text
-Browser ──► :80 nginx ──► web (Gunicorn + Flask :8000) ──► db (MySQL 8.4 :3306)
-             :5000 ───────┘
+Browser ──► :5000 ──► web (Gunicorn + Flask :8000) ──► db (MySQL 8.4 :3306)
+                      └──────── flask-portfolio-network ────────┘
+                                         db data ──► flask-portfolio-mysql-data volume
 ```
+
+| Part | Name | Purpose |
+|---|---|---|
+| Service | `web` (`flask-portfolio-web`) | Flask app built from the multistage Dockerfile, published on port 5000 |
+| Service | `db` (`flask-portfolio-db`) | MySQL 8.4; not published to the host, reachable only on the network |
+| Network | `flask-portfolio-network` (bridge) | Lets `web` reach MySQL by the host name `db` |
+| Volume | `flask-portfolio-mysql-data` | Stores `/var/lib/mysql` so data survives restarts |
 
 ```bash
 cp .env.example .env        # then set real passwords and SECRET_KEY
@@ -66,10 +75,16 @@ docker compose ps           # wait until db shows (healthy)
 
 | URL | What it shows |
 |---|---|
-| http://localhost:5000 | The app, served directly by Gunicorn |
-| http://localhost | The app through Nginx |
+| http://localhost:5000 | The app |
 | http://localhost:5000/db-health | `{"database": "ok"}` when Flask can reach MySQL |
 | http://localhost:5000/messages | Contact messages stored in MySQL (JSON) |
+
+Inspect the network and volume:
+
+```bash
+docker network inspect flask-portfolio-network
+docker volume inspect flask-portfolio-mysql-data
+```
 
 Submit the form on `/contact`, then open `/messages` to see the saved row. To query MySQL directly:
 
@@ -79,8 +94,8 @@ docker exec -it flask-portfolio-db sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWO
 
 How it is wired:
 
-- The `db` service runs `mysql:8.4`, keeps data in the `mysql-data` volume, and runs `deploy/mysql/init.sql` on first start to create the `messages` table.
-- The `web` service waits until `db` passes its health check, then connects to host `db` on port 3306 using the `DB_*` environment variables.
+- The `db` service runs `mysql:8.4`, keeps data in the `flask-portfolio-mysql-data` volume, and runs `deploy/mysql/init.sql` on first start to create the `messages` table.
+- The `web` service waits until `db` passes its health check, then connects to host `db` on port 3306 over `flask-portfolio-network` using the `DB_*` environment variables.
 - `docker compose down` keeps the data; `docker compose down -v` deletes the volume and all messages.
 
 > `/messages` is a classroom demo endpoint with no login: do not expose it on a public server.
