@@ -1,0 +1,12 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+.git/
+.env
+.env.example
+deploy/
+*.md
+docker-compose.yml
+Dockerfile
+.dockerignore
