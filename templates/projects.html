@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}Projects | {{ profile.name }}{% endblock %}
+
+{% block content %}
+<section class="py-5">
+    <div class="container">
+        <div class="text-center mb-4">
+            <h1 class="fw-bold">Projects Portfolio</h1>
+            <p class="text-secondary">Filter by category to explore my full-stack, systems, and cloud work.</p>
+        </div>
+
+        <!-- Category Filter Buttons (handled by static/js/main.js) -->
+        <div class="d-flex flex-wrap justify-content-center gap-2 mb-5" id="project-filters">
+            <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 filter-btn active" data-filter="all">
+                All
+            </button>
+            {% for category in categories %}
+                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 filter-btn" data-filter="{{ category }}">
+                    {{ category }}
+                </button>
+            {% endfor %}
+        </div>
+
+        <div class="row g-4" id="projects-grid">
+            {% for project in projects %}
+                <div class="col-md-6 project-item" data-category="{{ project.category }}">
+                    <div class="card h-100 border-0 shadow-sm project-card">
+                        <div class="card-body d-flex flex-column p-4">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="badge text-bg-primary-soft">{{ project.category }}</span>
+                                {% if project.featured %}
+                                    <span class="badge text-bg-success-subtle text-success border border-success-subtle">
+                                        Featured
+                                    </span>
+                                {% endif %}
+                            </div>
+                            <h2 class="h5 fw-bold mb-2">{{ project.title }}</h2>
+                            <p class="text-secondary flex-grow-1 mb-3">{{ project.summary }}</p>
+                            <div class="d-flex flex-wrap gap-1 mb-3">
+                                {% for tech in project.tech %}
+                                    <span class="badge bg-light text-secondary border">{{ tech }}</span>
+                                {% endfor %}
+                            </div>
+                            <a href="{{ project.github }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-dark align-self-start">
+                                <i class="bi bi-github me-1"></i>Source on GitHub
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}
