@@ -1,6 +1,6 @@
 # Class6-Devops
 
-A Flask portfolio app (Flask + Gunicorn + Bootstrap 5) packaged with a **multistage Dockerfile**.
+A Flask portfolio app (Flask + Gunicorn + Bootstrap 5) packaged with a **multistage Dockerfile**, with contact form messages stored in **MySQL**.
 
 ## Multistage Dockerfile
 
@@ -19,10 +19,12 @@ Build tools and pip caches stay in the builder stage, so the final image holds o
 .
 ├── Dockerfile               # Multistage build (builder + runtime)
 ├── .dockerignore            # Files kept out of the build context
-├── docker-compose.yml       # web (Gunicorn) + nginx services
+├── docker-compose.yml       # db (MySQL) + web (Gunicorn) + nginx services
 ├── deploy/nginx-docker.conf # Nginx reverse proxy to the web container
-├── .env.example             # Template for SECRET_KEY
-├── app.py                   # Flask routes: /, /projects, /contact, /health
+├── deploy/mysql/init.sql    # Creates the messages table on first start
+├── .env.example             # Template for SECRET_KEY and MySQL settings
+├── app.py                   # Flask routes: /, /projects, /contact, /health, /db-health, /messages
+├── db.py                    # MySQL helpers (PyMySQL)
 ├── wsgi.py                  # WSGI entry point for Gunicorn
 ├── gunicorn.conf.py         # Gunicorn settings
 ├── requirements.txt         # Python dependencies
@@ -30,7 +32,7 @@ Build tools and pip caches stay in the builder stage, so the final image holds o
 └── static/                  # CSS, JS and images
 ```
 
-## Run with Docker
+## Run with Docker (app only, no database)
 
 ```bash
 docker build -t flask-portfolio .
@@ -49,14 +51,39 @@ Stop and remove the container:
 docker rm -f flask-portfolio
 ```
 
-## Run with Docker Compose (Gunicorn + Nginx)
+## Run with Docker Compose (MySQL + Flask + Nginx)
 
-```bash
-cp .env.example .env        # then set a real SECRET_KEY
-docker compose up -d --build
+```text
+Browser ──► :80 nginx ──► web (Gunicorn + Flask :8000) ──► db (MySQL 8.4 :3306)
+             :5000 ───────┘
 ```
 
-Open http://localhost.
+```bash
+cp .env.example .env        # then set real passwords and SECRET_KEY
+docker compose up -d --build
+docker compose ps           # wait until db shows (healthy)
+```
+
+| URL | What it shows |
+|---|---|
+| http://localhost:5000 | The app, served directly by Gunicorn |
+| http://localhost | The app through Nginx |
+| http://localhost:5000/db-health | `{"database": "ok"}` when Flask can reach MySQL |
+| http://localhost:5000/messages | Contact messages stored in MySQL (JSON) |
+
+Submit the form on `/contact`, then open `/messages` to see the saved row. To query MySQL directly:
+
+```bash
+docker exec -it flask-portfolio-db sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" -e "SELECT * FROM messages"'
+```
+
+How it is wired:
+
+- The `db` service runs `mysql:8.4`, keeps data in the `mysql-data` volume, and runs `deploy/mysql/init.sql` on first start to create the `messages` table.
+- The `web` service waits until `db` passes its health check, then connects to host `db` on port 3306 using the `DB_*` environment variables.
+- `docker compose down` keeps the data; `docker compose down -v` deletes the volume and all messages.
+
+> `/messages` is a classroom demo endpoint with no login: do not expose it on a public server.
 
 ## Run without Docker
 
@@ -67,4 +94,4 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Open http://127.0.0.1:5000.
+Open http://127.0.0.1:5000. Saving contact messages needs a running MySQL server: set `DB_HOST`, `DB_USER`, `DB_PASSWORD` and `DB_NAME`.
