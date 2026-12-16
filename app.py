@@ -1,7 +1,10 @@
 import os
 import re
 from datetime import datetime
+import pymysql
 from flask import Flask, flash, jsonify, redirect, render_template, request, url_for
+
+import db
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret-key-change-in-production")
@@ -151,7 +154,13 @@ def contact():
                 flash(error, "danger")
             return render_template("contact.html", form_data=form_data), 400
 
-        # In production, hook this up to SMTP, Amazon SES, or a database.
+        try:
+            db.save_message(**form_data)
+        except pymysql.MySQLError:
+            app.logger.exception("Could not save contact message to MySQL")
+            flash("Sorry, your message could not be saved right now. Please try again later.", "danger")
+            return render_template("contact.html", form_data=form_data), 503
+
         app.logger.info(
             "Contact inquiry received from %s <%s>: %s",
             form_data["name"],
@@ -171,6 +180,23 @@ def contact():
 def health():
     """Simple health-check endpoint for Nginx/load-balancer monitoring."""
     return jsonify({"status": "ok"}), 200
+
+
+@app.route("/db-health")
+def db_health():
+    """Report whether the app can reach MySQL."""
+    if db.ping():
+        return jsonify({"database": "ok"}), 200
+    return jsonify({"database": "unreachable"}), 503
+
+
+@app.route("/messages")
+def messages():
+    """Return the latest contact messages stored in MySQL as JSON."""
+    rows = db.list_messages()
+    for row in rows:
+        row["created_at"] = row["created_at"].isoformat()
+    return jsonify(rows), 200
 
 
 def _validate_contact_form(data):
